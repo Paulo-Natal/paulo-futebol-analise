@@ -1,59 +1,59 @@
 import os
 import requests
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+API_KEY = os.getenv("API_FOOTBALL_KEY")
 
 LIGAS = {
-    "Premier League": "4328",
-    "La Liga": "4335",
-    "Serie A": "4332",
-    "Bundesliga": "4331",
-    "Ligue 1": "4334",
-    "Primeira Liga": "4344",
-    "Champions League": "4480",
-    "Liga Europa": "4481",
+    "Premier League": 39,
+    "La Liga": 140,
+    "Serie A": 135,
+    "Bundesliga": 78,
+    "Ligue 1": 61,
+    "Primeira Liga": 94,
+    "Liga dos Campeoes": 2,
+    "Liga Europa": 3,
 }
 
 def enviar_telegram(mensagem):
-    if not TELEGRAM_TOKEN or not CHAT_ID:
-        print(mensagem)
-        return
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
-    data = {"chat_id": CHAT_ID, "text": mensagem, "parse_mode": "HTML"}
-    r = requests.post(url, data=data, timeout=20)
+    dados = {"chat_id": CHAT_ID, "text": mensagem, "parse_mode": "HTML"}
+    r = requests.post(url, data=dados, timeout=20)
     print("Telegram:", r.status_code)
 
 def buscar_jogos_amanha():
-    amanha = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+    amanha = (date.today() + timedelta(days=1)).strftime("%Y-%m-%d")
     jogos = []
+    headers = {"x-apisports-key": API_KEY}
     for nome_liga, id_liga in LIGAS.items():
         try:
-            url = f"https://www.thesportsdb.com/api/v1/json/3/eventsnextleague.php?id={id_liga}"
-            dados = requests.get(url, timeout=20).json()
-            for e in dados.get("events", []) or []:
-                if e.get("dateEvent", "") == amanha:
-                    jogos.append({
-                        "liga": nome_liga,
-                        "casa": e.get("strHomeTeam"),
-                        "fora": e.get("strAwayTeam"),
-                        "hora": e.get("strTime", "??"),
-                    })
+            url = "https://v3.football.api-sports.io/fixtures"
+            params = {"league": id_liga, "season": 2026, "date": amanha}
+            r = requests.get(url, headers=headers, params=params, timeout=20)
+            dados = r.json()
+            for j in dados.get("response", []):
+                jogos.append({
+                    "liga": nome_liga,
+                    "casa": j["teams"]["home"]["name"],
+                    "fora": j["teams"]["away"]["name"],
+                    "hora": j["fixture"]["date"][11:16]
+                })
         except Exception as erro:
             print(f"Erro {nome_liga}: {erro}")
     return jogos, amanha
 
-def main():
+def principal():
     jogos, amanha = buscar_jogos_amanha()
     if not jogos:
-        enviar_telegram(f"📅 <b>Jogos de amanhã {amanha}</b>\n\nNenhum jogo encontrado.")
+        enviar_telegram(f"<b>Jogos de amanha {amanha}</b>\n\nNenhum jogo encontrado.")
         return
-    mensagem = f"📅 <b>Jogos de amanhã - {amanha}</b>\n\n"
+    mensagem = f"<b>Jogos de amanha {amanha}</b>\n\n"
     for jogo in jogos[:20]:
-        mensagem += f"⚽ <b>{jogo['casa']} vs {jogo['fora']}</b>\n🏆 {jogo['liga']} | 🕐 {jogo['hora']}\n\n"
-    mensagem += "🤖 Robô Paulo Futebol Análise - Etapa 1"
+        mensagem += f"<b>{jogo['casa']}</b> vs <b>{jogo['fora']}</b>\n{jogo['liga']} | {jogo['hora']}\n\n"
+    mensagem += "Robo Paulo Futebol Analise - Etapa 1"
     enviar_telegram(mensagem)
 
 if __name__ == "__main__":
-    main()
+    principal()
