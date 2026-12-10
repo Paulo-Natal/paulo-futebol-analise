@@ -30,9 +30,10 @@ def buscar_jogos_amanha():
     for nome_liga, id_liga in LIGAS.items():
         try:
             url = "https://v3.football.api-sports.io/fixtures"
-            params = {"league": id_liga, "season": 2026, "date": amanha}
+            params = {"league": id_liga, "date": amanha}
             r = requests.get(url, headers=headers, params=params, timeout=20)
             dados = r.json()
+            print(nome_liga, "status:", r.status_code, "jogos:", len(dados.get("response", [])), "erros:", dados.get("errors"))
             for j in dados.get("response", []):
                 jogos.append({
                     "liga": nome_liga,
