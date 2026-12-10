@@ -7,14 +7,14 @@ CHAT_ID = os.getenv("TELEGRAM_CHAT_ID") or os.getenv("ID_DO_CHAT_DO_TELEGRAM")
 API_KEY = os.getenv("API_FOOTBALL_KEY") or os.getenv("CHAVE_DA_API")
 
 LIGAS = {
-    "Premier League": 39,
-    "La Liga": 140,
-    "Serie A": 135,
-    "Bundesliga": 78,
-    "Ligue 1": 61,
-    "Primeira Liga": 94,
-    "Liga dos Campeões": 2,
-    "Liga Europa": 3,
+    39: "Premier League",
+    140: "La Liga",
+    135: "Serie A",
+    78: "Bundesliga",
+    61: "Ligue 1",
+    94: "Primeira Liga",
+    2: "Liga dos Campeões",
+    3: "Liga Europa",
 }
 
 def enviar_telegram(mensagem):
@@ -27,22 +27,23 @@ def buscar_jogos_amanha():
     amanha = (date.today() + timedelta(days=1)).strftime("%Y-%m-%d")
     jogos = []
     headers = {"x-apisports-key": API_KEY}
-    for nome_liga, id_liga in LIGAS.items():
-        try:
-            url = "https://v3.football.api-sports.io/fixtures"
-            params = {"league": id_liga, "date": amanha, "season": 2026}
-            r = requests.get(url, headers=headers, params=params, timeout=20)
-            dados = r.json()
-            print(nome_liga, "status:", r.status_code, "jogos:", len(dados.get("response", [])), "erros:", dados.get("errors"))
-            for j in dados.get("response", []):
+    try:
+        url = "https://v3.football.api-sports.io/fixtures"
+        params = {"date": amanha}
+        r = requests.get(url, headers=headers, params=params, timeout=20)
+        dados = r.json()
+        print("status:", r.status_code, "jogos totais:", len(dados.get("response", [])), "erros:", dados.get("errors"))
+        for j in dados.get("response", []):
+            id_liga = j["league"]["id"]
+            if id_liga in LIGAS:
                 jogos.append({
-                    "liga": nome_liga,
+                    "liga": LIGAS[id_liga],
                     "casa": j["teams"]["home"]["name"],
                     "fora": j["teams"]["away"]["name"],
                     "hora": j["fixture"]["date"][11:16]
                 })
-        except Exception as erro:
-            print(f"Erro {nome_liga}: {erro}")
+    except Exception as erro:
+        print(f"Erro: {erro}")
     return jogos, amanha
 
 def principal():
