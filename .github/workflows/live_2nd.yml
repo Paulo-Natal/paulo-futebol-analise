@@ -1,0 +1,40 @@
+name: Robô 2ª Parte
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 12-23 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install requests
+
+      - name: Correr o robô 2ª parte
+        run: python main_2nd.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          ID_DO_CHAT_DO_TELEGRAM: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CHAVE_DA_API: ${{ secrets.API_FOOTBALL_KEY }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+
+      - name: Guardar jogos já alertados
+        run: |
+          git config user.name "Robo Paulo"
+          git config user.email "robo@paulo.com"
+          git add sent_2nd.json || true
+          git commit -m "Guardar jogos 2ª parte" || echo "Nada para guardar"
+          git push || echo "Sem alterações"
