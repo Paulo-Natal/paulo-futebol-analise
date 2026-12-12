@@ -14,8 +14,14 @@ LIGAS = {
     78: "Bundesliga",
     61: "Ligue 1",
     94: "Primeira Liga",
-    2: "Liga dos Campeões",
+    88: "Eredivisie",
+    203: "Super Lig",
+    144: "Jupiler Pro League",
+    207: "Super League Suica",
+    106: "Ekstraklasa",
+    2: "Liga dos Campeoes",
     3: "Liga Europa",
+    15: "Conference League",
 }
 
 HEADERS = {"x-apisports-key": API_KEY}
