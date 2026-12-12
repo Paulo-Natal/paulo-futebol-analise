@@ -135,19 +135,22 @@ def principal():
             continue
         if grandes_oport_usado < 1:
             continue
-        mensagem = f"<b>🔴 AO VIVO - Over 0.5 HT</b>\n\n"
-        mensagem += f"⚽ <b>{casa['name']}</b> 0-0 <b>{fora['name']}</b>\n"
-        mensagem += f"{LIGAS[id_liga]} | {minutos}' 1ª parte\n\n"
-        mensagem += f"📊 <b>ESTATÍSTICAS:</b>\n"
-        mensagem += f"Remates: {remates} ✅\n"
-        mensagem += f"Remates à baliza: {remates_baliza} ✅\n"
-        mensagem += f"Cantos: {cantos} ✅\n"
-        mensagem += f"xG: {xg_usado} ✅\n"
-        mensagem += f"Ataques perigosos: {ataques_perigosos} ✅\n"
-        mensagem += f"Grandes oportunidades: {grandes_oport_usado} ✅\n\n"
-        mensagem += f"👉 <b>ENTRA AGORA - Over 0.5 HT</b>\n"
-        mensagem += f"🎯 Pressão total para o 1º golo!\n"
-        mensagem += f"🤖 Robô Paulo - AO VIVO"
+        mensagem = f"""<b>🔴 AO VIVO - Over 0.5 HT</b>
+
+⚽ <b>{casa['name']}</b> 0-0 <b>{fora['name']}</b>
+{LIGAS[id_liga]} | {minutos}' 1ª parte
+
+📊 <b>ESTATÍSTICAS:</b>
+Remates: {remates} ✅
+Remates à baliza: {remates_baliza} ✅
+Cantos: {cantos} ✅
+xG: {xg_usado} ✅
+Ataques perigosos: {ataques_perigosos} ✅
+Grandes oportunidades: {grandes_oport_usado} ✅
+
+👉 <b>ENTRA AGORA - Over 0.5 HT</b>
+🎯 Pressão total para o 1º golo!
+🤖 Robô Paulo - AO VIVO"""
         if enviar_telegram(mensagem):
             enviados[str(fixture_id)] = int(time.time())
             guardar_enviados(enviados)
