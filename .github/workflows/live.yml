@@ -2,7 +2,7 @@ name: Robô ao Vivo
 
 on:
   schedule:
-    - cron: '*/5 14-21 * * *'
+    - cron: '*/10 14-21 * * *' # Runs every 10 minutes, between 14:00 and 21:59
   workflow_dispatch:
 
 permissions:
