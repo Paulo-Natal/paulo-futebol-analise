@@ -1,9 +1,9 @@
-name: Robô Ao Vivo
+name: Robô ao Vivo
 
 on:
-  workflow_dispatch:
   schedule:
-    - cron: '*/15 12-23 * * *'
+    - cron: '*/5 14-21 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,29 +12,16 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-      - name: Baixar código
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Instalar Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Instalar dependências
-        run: pip install requests
-
-      - name: Correr o robô ao vivo
-        run: python main_live.py
+      - name: Run live bot
         env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          ID_DO_CHAT_DO_TELEGRAM: ${{ secrets.TELEGRAM_CHAT_ID }}
-          CHAVE_DA_API: ${{ secrets.API_FOOTBALL_KEY }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
-
-      - name: Guardar jogos já alertados
-        run: |
-          git config user.name "Robo Paulo"
-          git config user.email "robo@paulo.com"
-          git add sent_live.json || true
-          git commit -m "Guardar jogos já alertados" || echo "Nada para guardar"
-          git push || echo "Sem alterações"
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python main_live.py
