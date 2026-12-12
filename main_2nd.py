@@ -14,8 +14,14 @@ LIGAS = {
     78: "Bundesliga",
     61: "Ligue 1",
     94: "Primeira Liga",
-    2: "Liga dos Campeões",
+    88: "Eredivisie",
+    203: "Super Lig",
+    144: "Jupiler Pro League",
+    207: "Super League Suica",
+    106: "Ekstraklasa",
+    2: "Liga dos Campeoes",
     3: "Liga Europa",
+    15: "Conference League",
 }
 
 HEADERS = {"x-apisports-key": API_KEY}
@@ -141,24 +147,4 @@ def principal():
         if grandes_oport_usado < 1:
             continue
 
-        mensagem = f"<b>🔴 AO VIVO - Gol 2ª Parte 0-0</b>\n\n"
-        mensagem += f"⚽ <b>{casa['name']}</b> 0-0 <b>{fora['name']}</b>\n"
-        mensagem += f"{LIGAS[id_liga]} | {minutos}' 2ª parte\n\n"
-        mensagem += f"📊 <b>ESTATÍSTICAS:</b>\n"
-        mensagem += f"Remates: {remates} ✅\n"
-        mensagem += f"Remates à baliza: {remates_baliza} ✅\n"
-        mensagem += f"Cantos: {cantos} ✅\n"
-        mensagem += f"xG: {xg_usado} ✅\n"
-        mensagem += f"Ataques perigosos: {ataques_perigosos} ✅\n"
-        mensagem += f"Grandes oportunidades: {grandes_oport_usado} ✅\n\n"
-        mensagem += f"👉 <b>ENTRA AGORA - Over 0.5 2ª Parte / Próximo Golo</b>\n"
-        mensagem += f"🎯 Jogo 0-0 com pressão total para sair golo!\n"
-        mensagem += f"🤖 Robô Paulo - 2ª PARTE"
-
-        if enviar_telegram(mensagem):
-            enviados[str(fixture_id)] = int(time.time())
-            guardar_enviados(enviados)
-            print(f"Guardado como enviado: {fixture_id}")
-
-if __name__ == "__main__":
-    principal()
+        mensagem = f"<b>🔴 AO VIVO
