@@ -82,12 +82,10 @@ def buscar_estatisticas(fixture_id):
 def principal():
     enviados = carregar_enviados()
     print(f"Jogos já alertados 2ª parte: {list(enviados.keys())}")
-
     url = "https://v3.football.api-sports.io/fixtures"
     r = requests.get(url, headers=HEADERS, params={"live": "all"}, timeout=20)
     dados = r.json()
     print("Jogos ao vivo:", len(dados.get("response", [])))
-
     for j in dados.get("response", []):
         id_liga = j["league"]["id"]
         if id_liga not in LIGAS:
@@ -99,41 +97,32 @@ def principal():
         golos_fora = j["goals"]["away"]
         casa = j["teams"]["home"]
         fora = j["teams"]["away"]
-
         if str(fixture_id) in enviados:
             print(f"Já alertado, a saltar: {casa['name']} vs {fora['name']}")
             continue
-
-        # SÓ 2ª PARTE, SÓ 0-0
         if status != "2H":
             continue
         if minutos is None or minutos < 55 or minutos > 75:
             continue
         if golos_casa != 0 or golos_fora != 0:
             continue
-
         stats = buscar_estatisticas(fixture_id)
         if stats is None:
             print(f"{casa['name']} vs {fora['name']} - sem estatísticas ainda")
             continue
-
         remates = int(stats["Total Shots"])
         remates_baliza = int(stats["Shots on Goal"])
         cantos = int(stats["Corner Kicks"])
         ataques_perigosos = int(stats["Dangerous Attacks"])
         xg = stats["Expected Goals"]
         grandes_oport = int(stats["Big Chances"])
-
         xg_usado = xg
         if xg == 0:
             xg_usado = round(remates_baliza * 0.35 + remates * 0.05, 2)
-
         grandes_oport_usado = grandes_oport
         if grandes_oport == 0 and remates_baliza >= 4:
             grandes_oport_usado = 1
-
         print(f"{casa['name']} vs {fora['name']} {minutos}' | Remates {remates} | Baliza {remates_baliza} | Cantos {cantos} | xG {xg_usado} | Perigosos {ataques_perigosos} | Big {grandes_oport_usado}")
-
         if remates < 13:
             continue
         if remates_baliza < 4:
@@ -146,5 +135,26 @@ def principal():
             continue
         if grandes_oport_usado < 1:
             continue
+        mensagem = f"""<b>🔴 AO VIVO - Gol 2ª Parte 0-0</b>
 
-        mensagem = f"<b>🔴 AO VIVO
+⚽ <b>{casa['name']}</b> 0-0 <b>{fora['name']}</b>
+{LIGAS[id_liga]} | {minutos}' 2ª parte
+
+📊 <b>ESTATÍSTICAS:</b>
+Remates: {remates} ✅
+Remates à baliza: {remates_baliza} ✅
+Cantos: {cantos} ✅
+xG: {xg_usado} ✅
+Ataques perigosos: {ataques_perigosos} ✅
+Grandes oportunidades: {grandes_oport_usado} ✅
+
+👉 <b>ENTRA AGORA - Over 0.5 2ª Parte / Próximo Golo</b>
+🎯 Jogo 0-0 com pressão total para sair golo!
+🤖 Robô Paulo - 2ª PARTE"""
+        if enviar_telegram(mensagem):
+            enviados[str(fixture_id)] = int(time.time())
+            guardar_enviados(enviados)
+            print(f"Guardado como enviado: {fixture_id}")
+
+if __name__ == "__main__":
+    principal()
