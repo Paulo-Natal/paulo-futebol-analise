@@ -4,7 +4,6 @@ import requests
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-# 20 MELHORES LIGAS DO MUNDO
 LIGAS = {
     "eng.1": "Premier League",
     "esp.1": "LaLiga",
@@ -97,4 +96,44 @@ def main():
                 tipo = status.get("type", {})
                 if not tipo.get("completed", False) and tipo.get("state") != "in":
                     continue
-                minuto = status.get("displayClock
+                minuto = status.get("displayClock", "0")
+                try:
+                    digitos = "".join(filter(str.isdigit, minuto[:2]))
+                    minuto_num = int(digitos or 0)
+                except:
+                    minuto_num = 0
+                if minuto_num < 10 or minuto_num > 30:
+                    continue
+                comps = ev.get("competitions", [])
+                if not comps:
+                    continue
+                comp = comps[0]
+                competitors = comp.get("competitors", [])
+                if len(competitors) < 2:
+                    continue
+                casa = None
+                fora = None
+                placar_casa = 0
+                placar_fora = 0
+                for c in competitors:
+                    if c.get("homeAway") == "home":
+                        casa = c.get("team", {}).get("displayName")
+                        placar_casa = int(c.get("score", 0) or 0)
+                    else:
+                        fora = c.get("team", {}).get("displayName")
+                        placar_fora = int(c.get("score", 0) or 0)
+                if placar_casa != 0 or placar_fora != 0:
+                    continue
+                print(f"Analisando: {casa} vs {fora} {minuto} 0-0 [{liga_nome}]")
+                event_id = ev.get("id")
+                details = buscar_stats(event_id)
+                if not details:
+                    continue
+                stats = extrair_stats(details, casa)
+                if not stats:
+                    continue
+                remates = to_float(stats.get("totalShots", 0))
+                baliza = to_float(stats.get("shotsOnTarget", 0))
+                cantos = to_float(stats.get("wonCorners", 0))
+                xg = to_float(stats.get("expectedGoals", 0))
+                print(f"  {casa} Rem:{remates} Bal:{baliza
