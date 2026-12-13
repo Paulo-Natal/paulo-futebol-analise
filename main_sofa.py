@@ -1,4 +1,4 @@
-import requests, os, time
+import requests, os, time, urllib.parse
 
 TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
 TELEGRAM_CHAT_ID = os.getenv('TELEGRAM_CHAT_ID')
@@ -16,15 +16,33 @@ LIGAS = [
     'Serie B', 'LaLiga2', 'Ligue 2', 'Championship'
 ]
 
+def buscar(url_sofa):
+    proxies = [
+        'https://api.codetabs.com/v1/proxy?quest=' + url_sofa,
+        'https://corsproxy.io/?url=' + urllib.parse.quote(url_sofa),
+        'https://api.allorigins.win/raw?url=' + urllib.parse.quote(url_sofa),
+        url_sofa
+    ]
+    for p in proxies:
+        try:
+            r = requests.get(p, headers=HEADERS, timeout=30)
+            print(f'Tentativa {p[:40]} -> Status {r.status_code} len {len(r.text)}')
+            if r.status_code == 200 and 'events' in r.text or 'statistics' in r.text:
+                try:
+                    return r.json()
+                except:
+                    continue
+        except Exception as e:
+            print(f'Falhou {p[:40]}: {e}')
+            continue
+    return {'events': [], 'statistics': []}
+
 def enviar(msg):
     url = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage'
     requests.post(url, json={'chat_id': TELEGRAM_CHAT_ID, 'text': msg, 'parse_mode': 'HTML'}, timeout=15)
 
 def main():
-    r = requests.get('https://api.allorigins.win/raw?url=https://www.sofascore.com/api/v1/sport/football/events/live', headers=HEADERS, timeout=30)
-    print(f'Status SofaScore: {r.status_code}')
-    print(f'Resposta: {r.text[:500]}')
-    data = r.json()
+    data = buscar('https://www.sofascore.com/api/v1/sport/football/events/live')
     eventos = data.get('events', [])
     print(f'Jogos ao vivo: {len(eventos)}')
     for j in eventos:
@@ -44,8 +62,8 @@ def main():
         if g_casa != 0 or g_fora != 0:
             continue
         eid = j.get('id')
-        rs = requests.get(f'https://api.allorigins.win/raw?url=https://www.sofascore.com/api/v1/event/{eid}/statistics', headers=HEADERS, timeout=30)
-        stats = rs.json().get('statistics', [])
+        sdata = buscar(f'https://www.sofascore.com/api/v1/event/{eid}/statistics')
+        stats = sdata.get('statistics', [])
         d = {}
         for grupo in stats:
             if grupo.get('period') == 'ALL':
