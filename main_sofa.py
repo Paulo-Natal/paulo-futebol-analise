@@ -15,7 +15,7 @@ LIGAS = {
     "bra.1": "Brasileirao",
     "arg.1": "Liga Argentina",
     "usa.1": "MLS",
-    "sau.1": "Saudi Pro League",
+    "ksa.1": "Saudi Pro League",
     "eng.2": "Championship",
     "esp.2": "LaLiga2",
     "ita.2": "Serie B",
@@ -25,6 +25,8 @@ LIGAS = {
     "jpn.1": "J-League",
     "tur.1": "Super Lig",
     "bel.1": "Belgian Pro League",
+    "uefa.champions": "Liga dos Campeoes",
+    "uefa.europa": "Liga Europa",
 }
 
 HEADERS = {
@@ -86,7 +88,7 @@ def to_float(v):
         return 0
 
 def main():
-    print("ROBO AO VIVO ESPN - 20 LIGAS")
+    print("ROBO AO VIVO ESPN - 22 LIGAS")
     for liga_id, liga_nome in LIGAS.items():
         eventos = buscar_jogos(liga_id, liga_nome)
         for ev in eventos:
@@ -97,7 +99,12 @@ def main():
                     continue
                 minuto = status.get("displayClock", "0")
                 try:
-                    digitos = "".join(filter(str.isdigit, minuto[:2]))
+                    digitos = ""
+                    for ch in minuto:
+                        if ch.isdigit():
+                            digitos = digitos + ch
+                        else:
+                            break
                     minuto_num = int(digitos or 0)
                 except:
                     minuto_num = 0
@@ -145,5 +152,4 @@ def main():
                 continue
     print("Fim")
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__
