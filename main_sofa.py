@@ -152,4 +152,4 @@ def main():
                 continue
     print("Fim")
 
-if __name__ == "__
+main()
