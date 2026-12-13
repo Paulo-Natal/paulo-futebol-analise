@@ -21,7 +21,7 @@ def enviar(msg):
     requests.post(url, json={'chat_id': TELEGRAM_CHAT_ID, 'text': msg, 'parse_mode': 'HTML'}, timeout=15)
 
 def main():
-    r = requests.get('https://www.sofascore.com/api/v1/sport/football/events/live', headers=HEADERS, timeout=20)
+    r = requests.get('https://api.allorigins.win/raw?url=https://www.sofascore.com/api/v1/sport/football/events/live', headers=HEADERS, timeout=30)
     print(f'Status SofaScore: {r.status_code}')
     print(f'Resposta: {r.text[:500]}')
     data = r.json()
@@ -44,7 +44,7 @@ def main():
         if g_casa != 0 or g_fora != 0:
             continue
         eid = j.get('id')
-        rs = requests.get(f'https://www.sofascore.com/api/v1/event/{eid}/statistics', headers=HEADERS, timeout=20)
+        rs = requests.get(f'https://api.allorigins.win/raw?url=https://www.sofascore.com/api/v1/event/{eid}/statistics', headers=HEADERS, timeout=30)
         stats = rs.json().get('statistics', [])
         d = {}
         for grupo in stats:
