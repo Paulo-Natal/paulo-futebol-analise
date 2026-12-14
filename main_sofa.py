@@ -14,7 +14,6 @@ LIGAS_FIXAS = [
 
 def enviar(msg):
     if not TELEGRAM_TOKEN or not CHAT_ID:
-        print("Sem Telegram")
         return
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     try:
@@ -35,37 +34,43 @@ def salvar_enviados(lista):
 
 def buscar_eventos():
     eventos = []
-    # 1. Scorepanel sem lang/region - menos bloqueio
-    try:
-        url = "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?limit=250"
-        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
-        data = r.json()
-        for sport in data.get("sports", []):
-            for league in sport.get("leagues", []):
-                for ev in league.get("events", []):
-                    eventos.append(ev)
-        print(f"Eventos via scorepanel: {len(eventos)}")
-    except Exception as e:
-        print("Erro scorepanel:", e)
+    # 1. Scorepanel - tenta 2 URLs diferentes
+    for url in [
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?limit=250",
+        "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?lang=pt&region=pt&limit=250"
+    ]:
+        try:
+            r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
+            data = r.json()
+            for sport in data.get("sports", []):
+                for league in sport.get("leagues", []):
+                    for ev in league.get("events", []):
+                        eventos.append(ev)
+            print(f"Scorepanel {url[:60]} -> {len(eventos)}")
+            if len(eventos) > 5:
+                break
+        except Exception as e:
+            print("Erro scorepanel:", e)
 
-    # 2. Plano B - ligas fixas COM DATA de hoje e amanhã
+    # 2. Plano B - SEM dates, como antes que dava 68
     if len(eventos) < 5:
-        print("Scorepanel fraco, a usar ligas fixas")
-        hoje = datetime.now(timezone.utc)
-        datas = [(hoje + timedelta(days=d)).strftime("%Y%m%d") for d in [0, 1]]
+        print("Scorepanel fraco, a usar ligas fixas SEM data")
         vistos = set(e.get("id") for e in eventos)
         for liga in LIGAS_FIXAS:
-            for data_str in datas:
-                try:
-                    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard?dates={data_str}"
-                    r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
-                    data = r.json()
-                    for ev in data.get("events", []):
-                        if ev.get("id") not in vistos:
-                            eventos.append(ev)
-                            vistos.add(ev.get("id"))
-                except:
-                    pass
+            try:
+                url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard"
+                r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+                data = r.json()
+                qtd = 0
+                for ev in data.get("events", []):
+                    if ev.get("id") not in vistos:
+                        eventos.append(ev)
+                        vistos.add(ev.get("id"))
+                        qtd += 1
+                if qtd > 0:
+                    print(f"  {liga}: +{qtd} jogos")
+            except Exception as e:
+                print(f"  {liga} erro: {e}")
     print(f"Total eventos na ESPN: {len(eventos)}")
     return eventos
 
@@ -74,18 +79,18 @@ def esta_ao_vivo(ev):
     state = status.get("type", {}).get("state", "")
     if state == "in":
         return True
-    # CORREÇÃO CHILE: ESPN diz "pre" mas já começou
+    # CORREÇÃO CHILE
     try:
         data_str = ev.get("date", "")
-        if data_str and state in ["pre", "in"]:
+        if data_str and state == "pre":
             inicio = datetime.fromisoformat(data_str.replace("Z", "+00:00"))
             agora = datetime.now(timezone.utc)
             diff = (agora - inicio).total_seconds() / 60
             if 0 <= diff <= 120:
-                print(f"Correção: jogo {ev.get('id')} começou há {int(diff)}min mas ESPN diz {state} -> ao vivo")
+                print(f"Correção: {ev.get('id')} começou há {int(diff)}min -> ao vivo")
                 return True
-    except Exception as e:
-        print("Erro hora:", e)
+    except:
+        pass
     return False
 
 def buscar_stats(event_id):
@@ -100,21 +105,16 @@ def buscar_stats(event_id):
             for s in team_stats.get("statistics", []):
                 d[s.get("name")] = s.get("displayValue")
             stats[team_id] = d
-        return stats, data
+        return stats
     except Exception as e:
         print(f"Erro stats {event_id}:", e)
-        return {}, None
+        return {}
 
 def main():
     enviados = carregar_enviados()
     print(f"Jogos ja enviados antes: {len(enviados)}")
     eventos = buscar_eventos()
-
-    ao_vivo = []
-    for ev in eventos:
-        if esta_ao_vivo(ev):
-            ao_vivo.append(ev)
-
+    ao_vivo = [ev for ev in eventos if esta_ao_vivo(ev)]
     print(f"Jogos ao vivo (sem filtro de liga): {len(ao_vivo)}")
 
     for ev in ao_vivo:
@@ -125,7 +125,6 @@ def main():
             status = ev.get("status", {})
             minuto = status.get("displayClock", "0'")
             minuto_num = int(''.join(filter(str.isdigit, minuto)) or 0)
-            # Se a ESPN ainda diz pre, calcula minuto pela hora
             if minuto_num == 0:
                 try:
                     inicio = datetime.fromisoformat(ev.get("date","").replace("Z","+00:00"))
@@ -133,74 +132,53 @@ def main():
                 except:
                     pass
 
-            competidores = ev.get("competitions", [{}])[0].get("competitors", [])
-            if len(competidores) < 2:
+            comps = ev.get("competitions", [{}])[0].get("competitors", [])
+            if len(comps) < 2:
                 continue
-            casa = competidores[0]
-            fora = competidores[1]
-            for c in competidores:
-                if c.get("homeAway") == "home":
-                    casa = c
-                if c.get("homeAway") == "away":
-                    fora = c
+            casa = comps[0]; fora = comps[1]
+            for c in comps:
+                if c.get("homeAway") == "home": casa = c
+                if c.get("homeAway") == "away": fora = c
 
             placar_casa = int(casa.get("score", 0) or 0)
             placar_fora = int(fora.get("score", 0) or 0)
             nome_casa = casa.get("team", {}).get("displayName", "Casa")
             nome_fora = fora.get("team", {}).get("displayName", "Fora")
             liga_nome = ev.get("competitions", [{}])[0].get("league", {}).get("name", "Liga")
-
             print(f"A analisar: {nome_casa} {placar_casa}-{placar_fora} {nome_fora} | {minuto_num}' | {liga_nome}")
 
-            if placar_casa != 0 or placar_fora != 0:
-                continue
-            if not (5 <= minuto_num <= 30):
-                continue
+            if placar_casa != 0 or placar_fora != 0: continue
+            if not (5 <= minuto_num <= 30): continue
 
-            stats, detalhe = buscar_stats(event_id)
+            stats = buscar_stats(event_id)
             if not stats:
-                print(f"  Sem stats ainda para {nome_casa}")
+                print(f"  Sem stats ainda")
                 continue
-
             id_casa = str(casa.get("team", {}).get("id"))
             id_fora = str(fora.get("team", {}).get("id"))
-
-            def pega(team_id, chave):
+            def pega(tid, chave):
                 try:
-                    v = stats.get(team_id, {}).get(chave, "0")
-                    return float(str(v).replace("%", "").replace(",", "."))
-                except:
-                    return 0
+                    v = stats.get(tid, {}).get(chave, "0")
+                    return float(str(v).replace("%","").replace(",","."))
+                except: return 0
 
-            for lado, team_id, nome in [("CASA", id_casa, nome_casa), ("FORA", id_fora, nome_fora)]:
-                posse = pega(team_id, "possessionPct")
-                remates = pega(team_id, "totalShots")
-                cantos = pega(team_id, "wonCorners")
-                ataques = pega(team_id, "totalAttacks")
-                ataques_por_min = ataques / minuto_num if minuto_num > 0 else 0
-                print(f"  {lado} {nome}: Posse {posse}% Remates {remates} Cantos {cantos} Ataques {ataques} ({ataques_por_min:.2f}/min)")
-                if posse >= 60 and remates >= 5 and cantos >= 3 and ataques_por_min >= 1.5:
-                    msg = (
-                        f"🔥 <b>SINAL AO VIVO - {lado}</b>\n\n"
-                        f"🏆 {liga_nome}\n"
-                        f"⚽ {nome_casa} 0-0 {nome_fora}\n"
-                        f"⏱️ {minuto_num}'\n\n"
-                        f"📊 <b>{nome}</b> a amassar:\n"
-                        f"Posse: {int(posse)}%\n"
-                        f"Remates: {int(remates)}\n"
-                        f"Cantos: {int(cantos)}\n"
-                        f"Ataques: {int(ataques)} ({ataques_por_min:.1f}/min)\n\n"
-                        f"👉 Próximo golo: {nome}"
-                    )
+            for lado, tid, nome in [("CASA", id_casa, nome_casa), ("FORA", id_fora, nome_fora)]:
+                posse = pega(tid, "possessionPct")
+                remates = pega(tid, "totalShots")
+                cantos = pega(tid, "wonCorners")
+                ataques = pega(tid, "totalAttacks")
+                apm = ataques / minuto_num if minuto_num > 0 else 0
+                print(f"  {lado} {nome}: Posse {posse}% Remates {remates} Cantos {cantos} Ataques {ataques} ({apm:.2f}/min)")
+                if posse >= 60 and remates >= 5 and cantos >= 3 and apm >= 1.5:
+                    msg = f"🔥 <b>SINAL AO VIVO - {lado}</b>\n\n🏆 {liga_nome}\n⚽ {nome_casa} 0-0 {nome_fora}\n⏱️ {minuto_num}'\n\n📊 <b>{nome}</b> a amassar:\nPosse: {int(posse)}%\nRemates: {int(remates)}\nCantos: {int(cantos)}\nAtaques: {int(ataques)} ({apm:.1f}/min)\n\n👉 Próximo golo: {nome}"
                     enviar(msg)
                     print(f"  ✅ SINAL ENVIADO {nome}")
                     enviados.append(event_id)
                     salvar_enviados(enviados)
                     break
         except Exception as e:
-            print(f"Erro no jogo {event_id}: {e}")
+            print(f"Erro {event_id}: {e}")
             continue
-
     salvar_enviados(enviados)
     print("Fim da ronda")
 
