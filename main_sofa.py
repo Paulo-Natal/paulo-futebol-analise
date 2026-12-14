@@ -54,7 +54,6 @@ def extrair_stats(summary, team_id):
     return stats
 
 def buscar_todos_eventos_ao_vivo():
-    # CORREÇÃO: busca todas as ligas da ESPN, sem filtrar nenhuma
     todos_eventos = []
     try:
         r = requests.get("https://site.api.espn.com/apis/site/v2/sports/soccer/leagues?lang=pt&limit=500", timeout=20)
@@ -98,7 +97,6 @@ def main():
             except:
                 continue
 
-            # 5' a 30'
             if min_num < 5 or min_num > 30:
                 continue
 
@@ -117,7 +115,6 @@ def main():
             gols_casa = int(casa.get("score", 0))
             gols_fora = int(fora.get("score", 0))
 
-            # SÓ 0-0
             if gols_casa != 0 or gols_fora != 0:
                 continue
 
@@ -125,7 +122,6 @@ def main():
             event_id = evento.get("id")
             liga_slug = evento.get("league", {}).get("slug", "soccer")
 
-            # SÓ 1 VEZ POR JOGO
             if event_id in enviados:
                 continue
 
@@ -137,15 +133,4 @@ def main():
             stats_fora = extrair_stats(summary, fora.get("team", {}).get("id"))
 
             nome_casa = casa.get("team", {}).get("displayName", "Casa")
-            nome_fora = fora.get("team", {}).get("displayName", "Fora")
-            nome_liga = evento.get("league", {}).get("name", "ESPN")
-
-            for time_nome, stats, lado in [
-                (nome_casa, stats_casa, "CASA"),
-                (nome_fora, stats_fora, "FORA")
-            ]:
-                # CRITÉRIOS FINAIS - SEM FILTRO DE LIGA
-                # Posse 60%+ | Remates 5+ | Cantos 3+ | Ataques 1.5 por minuto
-                ataques_necessarios = min_num * 1.5
-
-                if stats["posse"] >= 60 and stats["remates"] >= 5 and stats["cantos"] >=
+            nome_fora
