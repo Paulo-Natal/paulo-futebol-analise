@@ -6,8 +6,6 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 ARQUIVO_ENVIADOS = "ja_enviados.json"
 
-URL_SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/soccer/scoreboard?lang=pt&limit=500"
-
 def carregar_enviados():
     if os.path.exists(ARQUIVO_ENVIADOS):
         with open(ARQUIVO_ENVIADOS, "r") as f:
@@ -55,20 +53,37 @@ def extrair_stats(summary, team_id):
         print(f"Erro stats: {e}")
     return stats
 
+def buscar_todos_eventos_ao_vivo():
+    # CORREÇÃO: busca todas as ligas da ESPN, sem filtrar nenhuma
+    todos_eventos = []
+    try:
+        r = requests.get("https://site.api.espn.com/apis/site/v2/sports/soccer/leagues?lang=pt&limit=500", timeout=20)
+        leagues = r.json().get("sports", [{}])[0].get("leagues", [])
+        print(f"Ligas encontradas na ESPN: {len(leagues)}")
+        for liga in leagues:
+            slug = liga.get("slug")
+            if not slug:
+                continue
+            try:
+                rs = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?lang=pt&limit=500", timeout=10)
+                eventos = rs.json().get("events", [])
+                todos_eventos.extend(eventos)
+            except:
+                continue
+    except Exception as e:
+        print(f"Erro ao buscar ligas: {e}")
+    return todos_eventos
+
 def main():
     enviados = carregar_enviados()
     print(f"Jogos ja enviados antes: {len(enviados)}")
 
-    try:
-        r = requests.get(URL_SCOREBOARD, timeout=20)
-        data = r.json()
-    except Exception as e:
-        print(f"Erro scoreboard: {e}")
-        return
+    todos_eventos = buscar_todos_eventos_ao_vivo()
+    print(f"Total eventos na ESPN: {len(todos_eventos)}")
 
     jogos_ao_vivo = 0
 
-    for evento in data.get("events", []):
+    for evento in todos_eventos:
         try:
             comp = evento.get("competitions", [0])[0]
             status = comp.get("status", {})
@@ -133,31 +148,4 @@ def main():
                 # Posse 60%+ | Remates 5+ | Cantos 3+ | Ataques 1.5 por minuto
                 ataques_necessarios = min_num * 1.5
 
-                if stats["posse"] >= 60 and stats["remates"] >= 5 and stats["cantos"] >= 3 and stats["ataques"] >= ataques_necessarios:
-                    msg = (
-                        f"⚽ <b>SINAL - PRESSÃO TOTAL</b>\n\n"
-                        f"🏆 {nome_liga}\n"
-                        f"⚔️ {nome_casa} 0-0 {nome_fora}\n"
-                        f"⏱️ {min_num}'\n\n"
-                        f"🔥 <b>Time a amassar: {time_nome} ({lado})</b>\n"
-                        f"📊 Posse: {stats['posse']:.0f}%\n"
-                        f"🎯 Remates: {stats['remates']}\n"
-                        f"🚩 Cantos: {stats['cantos']}\n"
-                        f"⚡ Ataques: {stats['ataques']} (precisava {ataques_necessarios:.0f})\n\n"
-                        f"👉 Próximo golo: {time_nome}"
-                    )
-                    print(f"SINAL: {nome_casa} vs {nome_fora} - {time_nome}")
-                    enviar_telegram(msg)
-                    enviados.add(event_id)
-                    break
-
-        except Exception as e:
-            print(f"Erro jogo: {e}")
-            continue
-
-    print(f"Jogos ao vivo (sem filtro de liga): {jogos_ao_vivo}")
-    print("Fim da ronda")
-    salvar_enviados(enviados)
-
-if __name__ == "__main__":
-    main()
+                if stats["posse"] >= 60 and stats["remates"] >= 5 and stats["cantos"] >=
