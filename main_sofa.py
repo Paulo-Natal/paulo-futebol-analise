@@ -29,32 +29,30 @@ def buscar_estatisticas(event_id, liga_slug):
         r = requests.get(url, timeout=15)
         return r.json()
     except:
-        return None
+        return {}
 
 def extrair_stats(summary, team_id):
     stats = {"posse": 0, "remates": 0, "cantos": 0, "ataques": 0}
-    try:
-        for item in summary.get("stats", []):
-            if str(item.get("team", {}).get("id")) != str(team_id):
-                continue
-            for s in item.get("stats", []):
-                nome = s.get("name", "")
-                val = s.get("value", 0)
-                nome_lower = nome.lower()
-                if "possession" in nome_lower:
-                    stats["posse"] = float(val)
-                elif nome == "totalShots":
-                    stats["remates"] = int(val)
-                elif nome == "wonCorners":
-                    stats["cantos"] = int(val)
-                elif "attack" in nome_lower:
-                    stats["ataques"] = int(val)
-    except Exception as e:
-        print(f"Erro stats: {e}")
+    lista = summary.get("stats", [])
+    for item in lista:
+        if str(item.get("team", {}).get("id")) != str(team_id):
+            continue
+        for s in item.get("stats", []):
+            nome = s.get("name", "")
+            val = s.get("value", 0)
+            nome_lower = nome.lower()
+            if "possession" in nome_lower:
+                stats["posse"] = float(val)
+            if nome == "totalShots":
+                stats["remates"] = int(val)
+            if nome == "wonCorners":
+                stats["cantos"] = int(val)
+            if "attack" in nome_lower:
+                stats["ataques"] = int(val)
     return stats
 
-def buscar_todos_eventos_ao_vivo():
-    todos_eventos = []
+def buscar_todos_eventos():
+    todos = []
     try:
         r = requests.get("https://site.api.espn.com/apis/site/v2/sports/soccer/leagues?lang=pt&limit=500", timeout=20)
         leagues = r.json().get("sports", [{}])[0].get("leagues", [])
@@ -65,72 +63,74 @@ def buscar_todos_eventos_ao_vivo():
                 continue
             try:
                 rs = requests.get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{slug}/scoreboard?lang=pt&limit=500", timeout=10)
-                eventos = rs.json().get("events", [])
-                todos_eventos.extend(eventos)
+                todos.extend(rs.json().get("events", []))
             except:
                 continue
-    except Exception as e:
-        print(f"Erro ao buscar ligas: {e}")
-    return todos_eventos
+    except:
+        print("Erro ao buscar ligas")
+    return todos
 
 def main():
     enviados = carregar_enviados()
     print(f"Jogos ja enviados antes: {len(enviados)}")
-
-    todos_eventos = buscar_todos_eventos_ao_vivo()
+    todos_eventos = buscar_todos_eventos()
     print(f"Total eventos na ESPN: {len(todos_eventos)}")
-
     jogos_ao_vivo = 0
-
     for evento in todos_eventos:
-        try:
-            comp = evento.get("competitions", [0])[0]
-            status = comp.get("status", {})
-            tipo = status.get("type", {}).get("state", "")
-            minuto_str = status.get("displayClock", "0'")
+        comp = evento.get("competitions", [{}])[0]
+        status = comp.get("status", {})
+        tipo = status.get("type", {}).get("state", "")
+        minuto_str = status.get("displayClock", "0'")
+        if tipo != "in":
+            continue
+        digitos = ''.join(filter(str.isdigit, minuto_str.split("'")[0]))
+        if digitos == "":
+            continue
+        min_num = int(digitos)
+        if min_num < 5 or min_num > 30:
+            continue
+        competidores = comp.get("competitors", [])
+        if len(competidores) < 2:
+            continue
+        casa = competidores[0]
+        fora = competidores[1]
+        for c in competidores:
+            if c.get("homeAway") == "home":
+                casa = c
+            if c.get("homeAway") == "away":
+                fora = c
+        gols_casa = int(casa.get("score", 0))
+        gols_fora = int(fora.get("score", 0))
+        if gols_casa != 0 or gols_fora != 0:
+            continue
+        jogos_ao_vivo += 1
+        event_id = evento.get("id")
+        liga_slug = evento.get("league", {}).get("slug", "soccer")
+        if event_id in enviados:
+            continue
+        summary = buscar_estatisticas(event_id, liga_slug)
+        if not summary:
+            continue
+        stats_casa = extrair_stats(summary, casa.get("team", {}).get("id"))
+        stats_fora = extrair_stats(summary, fora.get("team", {}).get("id"))
+        nome_casa = casa.get("team", {}).get("displayName", "Casa")
+        nome_fora = fora.get("team", {}).get("displayName", "Fora")
+        nome_liga = evento.get("league", {}).get("name", "ESPN")
+        lista_times = [(nome_casa, stats_casa, "CASA"), (nome_fora, stats_fora, "FORA")]
+        for time_nome, stats, lado in lista_times:
+            ataques_necessarios = min_num * 1.5
+            ok = stats["posse"] >= 60 and stats["remates"] >= 5
+            ok = ok and stats["cantos"] >= 3
+            ok = ok and stats["ataques"] >= ataques_necessarios
+            if ok:
+                msg = f"⚽ SINAL - PRESSÃO TOTAL\n\n🏆 {nome_liga}\n⚔️ {nome_casa} 0-0 {nome_fora}\n⏱️ {min_num}'\n\n🔥 Time a amassar: {time_nome} ({lado})\n📊 Posse: {stats['posse']:.0f}%\n🎯 Remates: {stats['remates']}\n🚩 Cantos: {stats['cantos']}\n⚡ Ataques: {stats['ataques']} (precisava {ataques_necessarios:.0f})\n\n👉 Próximo golo: {time_nome}"
+                print(f"SINAL: {nome_casa} vs {nome_fora} - {time_nome}")
+                enviar_telegram(msg)
+                enviados.add(event_id)
+                break
+    print(f"Jogos ao vivo (sem filtro de liga): {jogos_ao_vivo}")
+    print("Fim da ronda")
+    salvar_enviados(enviados)
 
-            if tipo != "in":
-                continue
-
-            try:
-                min_num = int(''.join(filter(str.isdigit, minuto_str.split("'")[0])) or 0)
-            except:
-                continue
-
-            if min_num < 5 or min_num > 30:
-                continue
-
-            competidores = comp.get("competitors", [])
-            if len(competidores) < 2:
-                continue
-
-            casa = competidores[0]
-            fora = competidores[1]
-            for c in competidores:
-                if c.get("homeAway") == "home":
-                    casa = c
-                if c.get("homeAway") == "away":
-                    fora = c
-
-            gols_casa = int(casa.get("score", 0))
-            gols_fora = int(fora.get("score", 0))
-
-            if gols_casa != 0 or gols_fora != 0:
-                continue
-
-            jogos_ao_vivo += 1
-            event_id = evento.get("id")
-            liga_slug = evento.get("league", {}).get("slug", "soccer")
-
-            if event_id in enviados:
-                continue
-
-            summary = buscar_estatisticas(event_id, liga_slug)
-            if not summary:
-                continue
-
-            stats_casa = extrair_stats(summary, casa.get("team", {}).get("id"))
-            stats_fora = extrair_stats(summary, fora.get("team", {}).get("id"))
-
-            nome_casa = casa.get("team", {}).get("displayName", "Casa")
-            nome_fora
+if __name__ == "__main__":
+    main()
