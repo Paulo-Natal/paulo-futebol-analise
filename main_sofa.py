@@ -1,10 +1,14 @@
 import os
+import json
 import requests
 from datetime import datetime
 
 # --- CONFIG ---
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+
+# Ficheiro para lembrar os jogos já enviados - persiste no GitHub
+ARQUIVO_ENVIADOS = "ja_enviados.json"
 
 # 26 ligas - códigos ESPN
 LEAGUES_ESPN = {
@@ -36,7 +40,23 @@ LEAGUES_ESPN = {
     "aut.1": "Bundesliga Austria",
 }
 
-JA_ENVIADOS = set()
+def carregar_enviados():
+    try:
+        if os.path.exists(ARQUIVO_ENVIADOS):
+            with open(ARQUIVO_ENVIADOS, "r") as f:
+                return set(json.load(f))
+    except:
+        pass
+    return set()
+
+def guardar_enviados(enviados):
+    try:
+        with open(ARQUIVO_ENVIADOS, "w") as f:
+            json.dump(list(enviados), f)
+    except Exception as e:
+        print("Erro ao guardar:", e)
+
+JA_ENVIADOS = carregar_enviados()
 
 def send_telegram(msg):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
@@ -88,8 +108,6 @@ def to_num(v):
         return 0
 
 def check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora):
-    # CRITÉRIO FINAL - ESPN
-    # 5' a 30', 0-0, Casa OU Fora
     if not (5 <= minuto <= 30):
         return None
     if golos_casa != 0 or golos_fora != 0:
@@ -104,16 +122,12 @@ def check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora):
         cantos = to_num(stats.get('wonCorners', stats.get('cornersWon', stats.get('cornerKicks', 0))))
         posse = to_num(stats.get('possessionPct', stats.get('possession', 0)))
 
-        # 2 ataques por minuto
         if ataques < minuto * 2:
             return None
-        # 5+ remates
         if rem_total < 5:
             return None
-        # 3+ cantos
         if cantos < 3:
             return None
-        # Mais de 60% posse
         if posse < 60:
             return None
 
@@ -137,12 +151,14 @@ def check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora):
 
 def main():
     print(f"--- A correr: {datetime.now()} ---")
+    print(f"Jogos ja enviados antes: {len(JA_ENVIADOS)}")
     jogos = get_live_games()
     print(f"Jogos ao vivo nas 26 ligas: {len(jogos)}")
 
     for slug, liga, ev in jogos:
         event_id = ev.get("id")
         if event_id in JA_ENVIADOS:
+            print(f"Ja enviado, a saltar: {event_id}")
             continue
 
         comp = ev.get("competitions", [{}])[0]
@@ -193,7 +209,8 @@ def main():
             )
             send_telegram(msg)
             JA_ENVIADOS.add(event_id)
-            print(f"SINAL: {nome_time} - {minuto}'")
+            guardar_enviados(JA_ENVIADOS)
+            print(f"SINAL: {nome_time} - {minuto}' - GUARDADO, nao repete")
 
     print("Fim da ronda")
 
