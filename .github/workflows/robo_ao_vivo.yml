@@ -8,6 +8,8 @@ on:
 jobs:
   robo:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Instalar dependências
@@ -17,3 +19,10 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python main_sofa.py
+      - name: Guardar jogos ja enviados
+        run: |
+          git config user.name "robo"
+          git config user.email "robo@robo.com"
+          git add ja_enviados.json || true
+          git commit -m "Guardar enviados" || echo "Sem alteracoes"
+          git push || echo "Sem push"
