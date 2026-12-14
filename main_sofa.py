@@ -5,7 +5,6 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("ID_DO_CHAT_DO_TELEGRAM")
 ARQUIVO = "ja_enviados.json"
 
-# Ligas fixas como plano B se o scorepanel falhar
 LIGAS_FIXAS = [
     "eng.1","esp.1","ita.1","ger.1","fra.1","por.1","ned.1","bel.1",
     "sco.1","tur.1","gre.1","sui.1","aut.1","den.1","swe.1","nor.1",
@@ -15,7 +14,7 @@ LIGAS_FIXAS = [
 
 def enviar(msg):
     if not TELEGRAM_TOKEN or not CHAT_ID:
-        print("Sem Telegram configurado")
+        print("Sem Telegram")
         return
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     try:
@@ -36,10 +35,10 @@ def salvar_enviados(lista):
 
 def buscar_eventos():
     eventos = []
-    # 1. Tenta scorepanel - apanha tudo
+    # 1. Scorepanel sem lang/region - menos bloqueio
     try:
-        url = "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?lang=pt&region=pt&limit=250"
-        r = requests.get(url, timeout=20)
+        url = "https://site.api.espn.com/apis/site/v2/sports/soccer/scorepanel?limit=250"
+        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
         data = r.json()
         for sport in data.get("sports", []):
             for league in sport.get("leagues", []):
@@ -49,48 +48,51 @@ def buscar_eventos():
     except Exception as e:
         print("Erro scorepanel:", e)
 
-    # 2. Plano B - ligas fixas
+    # 2. Plano B - ligas fixas COM DATA de hoje e amanhã
     if len(eventos) < 5:
         print("Scorepanel fraco, a usar ligas fixas")
+        hoje = datetime.now(timezone.utc)
+        datas = [(hoje + timedelta(days=d)).strftime("%Y%m%d") for d in [0, 1]]
+        vistos = set(e.get("id") for e in eventos)
         for liga in LIGAS_FIXAS:
-            try:
-                url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard?lang=pt&region=pt"
-                r = requests.get(url, timeout=15)
-                data = r.json()
-                for ev in data.get("events", []):
-                    eventos.append(ev)
-            except:
-                pass
+            for data_str in datas:
+                try:
+                    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard?dates={data_str}"
+                    r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+                    data = r.json()
+                    for ev in data.get("events", []):
+                        if ev.get("id") not in vistos:
+                            eventos.append(ev)
+                            vistos.add(ev.get("id"))
+                except:
+                    pass
     print(f"Total eventos na ESPN: {len(eventos)}")
     return eventos
 
 def esta_ao_vivo(ev):
     status = ev.get("status", {})
     state = status.get("type", {}).get("state", "")
-    # Caso normal: ESPN já diz que está ao vivo
     if state == "in":
         return True
-    # CORREÇÃO CHILE: ESPN ainda diz "pre" mas o jogo já começou
-    # Se já passou da hora de início há menos de 2h, considera ao vivo
+    # CORREÇÃO CHILE: ESPN diz "pre" mas já começou
     try:
         data_str = ev.get("date", "")
-        if data_str and state == "pre":
+        if data_str and state in ["pre", "in"]:
             inicio = datetime.fromisoformat(data_str.replace("Z", "+00:00"))
             agora = datetime.now(timezone.utc)
             diff = (agora - inicio).total_seconds() / 60
             if 0 <= diff <= 120:
-                print(f"Correção: jogo {ev.get('id')} começou há {int(diff)}min mas ESPN ainda diz pre -> considerar ao vivo")
+                print(f"Correção: jogo {ev.get('id')} começou há {int(diff)}min mas ESPN diz {state} -> ao vivo")
                 return True
     except Exception as e:
-        print("Erro ao verificar hora:", e)
+        print("Erro hora:", e)
     return False
 
 def buscar_stats(event_id):
     try:
         url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event={event_id}"
-        r = requests.get(url, timeout=20)
+        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0"})
         data = r.json()
-        # Estatísticas
         stats = {}
         for team_stats in data.get("boxScore", {}).get("teams", []):
             team_id = str(team_stats.get("team", {}).get("id"))
@@ -119,20 +121,23 @@ def main():
         event_id = str(ev.get("id"))
         if event_id in enviados:
             continue
-
         try:
             status = ev.get("status", {})
             minuto = status.get("displayClock", "0'")
-            # Tira o ' da string "7'" -> 7
             minuto_num = int(''.join(filter(str.isdigit, minuto)) or 0)
+            # Se a ESPN ainda diz pre, calcula minuto pela hora
+            if minuto_num == 0:
+                try:
+                    inicio = datetime.fromisoformat(ev.get("date","").replace("Z","+00:00"))
+                    minuto_num = int((datetime.now(timezone.utc) - inicio).total_seconds() // 60)
+                except:
+                    pass
 
             competidores = ev.get("competitions", [{}])[0].get("competitors", [])
             if len(competidores) < 2:
                 continue
-
             casa = competidores[0]
             fora = competidores[1]
-            # ESPN nem sempre põe casa primeiro, confirma pelo homeAway
             for c in competidores:
                 if c.get("homeAway") == "home":
                     casa = c
@@ -145,17 +150,13 @@ def main():
             nome_fora = fora.get("team", {}).get("displayName", "Fora")
             liga_nome = ev.get("competitions", [{}])[0].get("league", {}).get("name", "Liga")
 
-            print(f"A analisar: {nome_casa} {placar_casa}-{placar_fora} {nome_fora} | {minuto} | {liga_nome}")
+            print(f"A analisar: {nome_casa} {placar_casa}-{placar_fora} {nome_fora} | {minuto_num}' | {liga_nome}")
 
-            # FILTROS
-            # 1. Só 0-0
             if placar_casa != 0 or placar_fora != 0:
                 continue
-            # 2. Só 5' a 30'
             if not (5 <= minuto_num <= 30):
                 continue
 
-            # 3. Buscar stats
             stats, detalhe = buscar_stats(event_id)
             if not stats:
                 print(f"  Sem stats ainda para {nome_casa}")
@@ -171,26 +172,19 @@ def main():
                 except:
                     return 0
 
-            # Testa Casa e Fora
-            for lado, team_id, nome, outro_nome in [
-                ("CASA", id_casa, nome_casa, nome_fora),
-                ("FORA", id_fora, nome_fora, nome_casa)
-            ]:
+            for lado, team_id, nome in [("CASA", id_casa, nome_casa), ("FORA", id_fora, nome_fora)]:
                 posse = pega(team_id, "possessionPct")
                 remates = pega(team_id, "totalShots")
                 cantos = pega(team_id, "wonCorners")
                 ataques = pega(team_id, "totalAttacks")
-
                 ataques_por_min = ataques / minuto_num if minuto_num > 0 else 0
-
                 print(f"  {lado} {nome}: Posse {posse}% Remates {remates} Cantos {cantos} Ataques {ataques} ({ataques_por_min:.2f}/min)")
-
                 if posse >= 60 and remates >= 5 and cantos >= 3 and ataques_por_min >= 1.5:
                     msg = (
                         f"🔥 <b>SINAL AO VIVO - {lado}</b>\n\n"
                         f"🏆 {liga_nome}\n"
                         f"⚽ {nome_casa} 0-0 {nome_fora}\n"
-                        f"⏱️ {minuto}\n\n"
+                        f"⏱️ {minuto_num}'\n\n"
                         f"📊 <b>{nome}</b> a amassar:\n"
                         f"Posse: {int(posse)}%\n"
                         f"Remates: {int(remates)}\n"
@@ -203,7 +197,6 @@ def main():
                     enviados.append(event_id)
                     salvar_enviados(enviados)
                     break
-
         except Exception as e:
             print(f"Erro no jogo {event_id}: {e}")
             continue
