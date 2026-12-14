@@ -6,7 +6,7 @@ from datetime import datetime
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
-# 22 ligas - códigos ESPN
+# 26 ligas - códigos ESPN
 LEAGUES_ESPN = {
     "eng.1": "Premier League",
     "esp.1": "LaLiga",
@@ -30,6 +30,10 @@ LEAGUES_ESPN = {
     "uefa.champions": "Champions League",
     "uefa.europa": "Europa League",
     "uefa.europa_conference": "Conference League",
+    "tur.1": "Super Lig Turquia",
+    "sco.1": "Premiership Escocia",
+    "sui.1": "Super League Suica",
+    "aut.1": "Bundesliga Austria",
 }
 
 JA_ENVIADOS = set()
@@ -109,7 +113,7 @@ def check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora):
         # 3+ cantos
         if cantos < 3:
             return None
-        # 60%+ posse - NOVO
+        # Mais de 60% posse
         if posse < 60:
             return None
 
@@ -134,7 +138,7 @@ def check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora):
 def main():
     print(f"--- A correr: {datetime.now()} ---")
     jogos = get_live_games()
-    print(f"Jogos ao vivo nas 22 ligas: {len(jogos)}")
+    print(f"Jogos ao vivo nas 26 ligas: {len(jogos)}")
 
     for slug, liga, ev in jogos:
         event_id = ev.get("id")
@@ -158,3 +162,40 @@ def main():
         fora_obj = next((c for c in competitors if c.get("homeAway") == "away"), competitors[1])
 
         casa = casa_obj.get("team", {}).get("displayName")
+        fora = fora_obj.get("team", {}).get("displayName")
+        golos_casa = int(float(casa_obj.get("score", 0) or 0))
+        golos_fora = int(float(fora_obj.get("score", 0) or 0))
+
+        if golos_casa != 0 or golos_fora != 0:
+            continue
+
+        stats = get_stats(event_id, slug)
+        if len(stats) < 2:
+            continue
+
+        casa_id = casa_obj.get("team", {}).get("id")
+        fora_id = fora_obj.get("team", {}).get("id")
+        stats_casa = stats.get(casa_id, {})
+        stats_fora = stats.get(fora_id, {})
+
+        sinal = check_sinal(stats_casa, stats_fora, minuto, golos_casa, golos_fora)
+        if sinal:
+            nome_time = casa if sinal['is_casa'] else fora
+            lado = "CASA" if sinal['is_casa'] else "FORA"
+            msg = (
+                f"🚨 SINAL {lado} - {liga}\n"
+                f"{casa} 0-0 {fora}\n"
+                f"⏱️ {minuto}'\n"
+                f"👉 {nome_time} a amassar\n"
+                f"🎯 {sinal['remates']} remates | {sinal['cantos']} cantos\n"
+                f"⚡ {sinal['ataques']} ataques | {sinal['posse']}% posse\n"
+                f"➡️ Próximo golo: {nome_time}"
+            )
+            send_telegram(msg)
+            JA_ENVIADOS.add(event_id)
+            print(f"SINAL: {nome_time} - {minuto}'")
+
+    print("Fim da ronda")
+
+if __name__ == "__main__":
+    main()
