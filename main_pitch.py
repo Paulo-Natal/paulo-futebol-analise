@@ -94,7 +94,7 @@ def main():
         jogos = dados_dia
     print("Total eventos:", len(jogos))
     for jg in jogos:
-    print("JOGO:", jg.get("home_team", {}).get("name"), "vs", jg.get("away_team", {}).get("name"), "-", jg.get("status"))
+        print("JOGO:", jg.get("home_team", {}).get("name"), "vs", jg.get("away_team", {}).get("name"), "-", jg.get("status"))
     for jogo in jogos:
         try:
             mid = str(jogo.get("id", ""))
