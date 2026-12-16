@@ -104,7 +104,6 @@ def main():
             if status == "finished":
                 continue
             live_check = get(BASE + "/matches/" + mid + "/live")
-            print("DEBUG LIVE RAW:", live_check)
             if not isinstance(live_check, dict):
                 continue
             if not live_check.get("live"):
@@ -113,14 +112,14 @@ def main():
             away = jogo.get("away_team", {}) or {}
             nome_casa = home.get("name", "Casa")
             nome_fora = away.get("name", "Fora")
-            gols_casa = int(jogo.get("score_home") or 0)
-            gols_fora = int(jogo.get("score_away") or 0)
+            gols_casa = int(live_check.get("score_home") or 0)
+            gols_fora = int(live_check.get("score_away") or 0)
             if gols_casa != 0 or gols_fora != 0:
                 continue
             live = live_check
             minuto = 0
-            if isinstance(live, dict):
-                minuto = live.get("minute") or live.get("clock") or live.get("elapsed") or 0
+            clock = live.get("clock") or {}
+            minuto = clock.get("minute") if isinstance(clock, dict) else live.get("minute") or 0
                 try:
                     minuto = int(minuto)
                 except Exception:
