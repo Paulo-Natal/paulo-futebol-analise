@@ -120,7 +120,7 @@ def main():
             minuto = 0
             clock = live.get("clock") or {}
             minuto = clock.get("minute") if isinstance(clock, dict) else live.get("minute") or 0
-                try:
+                    try:
                     minuto = int(minuto)
                 except Exception:
                     minuto = 0
