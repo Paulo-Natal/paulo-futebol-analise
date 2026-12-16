@@ -42,8 +42,7 @@ def get(url):
     if isinstance(resposta, dict) and "data" in resposta:
         return resposta["data"]
     return resposta
-
-def parse_stats(stats_data):
+    def parse_stats(stats_data):
     posse = {"home": 0, "away": 0}
     remates = {"home": 0, "away": 0}
     cantos = {"home": 0, "away": 0}
@@ -81,8 +80,3 @@ def parse_stats(stats_data):
                     cantos["home"] = hv
                     cantos["away"] = av
     return posse, remates, cantos
-
-def main():
-    print("KEY presente?", bool(API_KEY))
-    enviados = carregar()
-   
