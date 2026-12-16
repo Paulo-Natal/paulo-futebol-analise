@@ -1,27 +1,27 @@
-name: Robo PitchAPI
+name: Robo 1-1
 on:
-  workflow_dispatch:
   schedule:
     - cron: '*/5 10-22 * * *'
-permissions:
-  contents: write
+  workflow_dispatch:
 jobs:
   run:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install requests
-      - run: python main_pitch.py
+      - run: python robo.py
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
-      - run: |
-          git config user.name "Robo Paulo"
-          git config user.email "robo@paulo.com"
-          git add ja_enviados.json || true
-          git commit -m "Guardar ja enviados" || echo "Nada"
-          git push || echo "Sem alteracoes"
+      - name: Guardar avisados
+        run: |
+          git config user.name "robo"
+          git config user.email "robo@robo.com"
+          git add alertados.json
+          git commit -m "atualizar avisados" || echo "nada para guardar"
+          git push
