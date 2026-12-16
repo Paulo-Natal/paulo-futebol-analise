@@ -120,10 +120,7 @@ def main():
             minuto = 0
             clock = live.get("clock") or {}
             minuto = clock.get("minute") if isinstance(clock, dict) else live.get("minute") or 0
-                    try:
-                    minuto = int(minuto)
-                except Exception:
-                    minuto = 0
+            minuto = int(minuto) if str(minuto).isdigit() else 0
             print("A analisar:", nome_casa, gols_casa, "-", gols_fora, nome_fora, "|", minuto)
             if not (5 <= minuto <= 30):
                 continue
