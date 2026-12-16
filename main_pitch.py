@@ -58,4 +58,31 @@ def parse_stats(stats_data):
                 hv = 0
                 av = 0
                 if isinstance(vals, dict):
-                    hv = vals.get("home", 
+                    hv = vals.get("home", 0) or 0
+                    av = vals.get("away", 0) or 0
+                elif isinstance(vals, list) and len(vals) >= 2:
+                    hv = vals[0]
+                    av = vals[1]
+                try:
+                    hv = float(hv)
+                except Exception:
+                    hv = 0
+                try:
+                    av = float(av)
+                except Exception:
+                    av = 0
+                if "possession" in key:
+                    posse["home"] = hv
+                    posse["away"] = av
+                elif "shot" in key and "total" in key:
+                    remates["home"] = hv
+                    remates["away"] = av
+                elif "corner" in key:
+                    cantos["home"] = hv
+                    cantos["away"] = av
+    return posse, remates, cantos
+
+def main():
+    print("KEY presente?", bool(API_KEY))
+    enviados = carregar()
+   
