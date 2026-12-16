@@ -86,7 +86,7 @@ def main():
     print("KEY presente?", bool(API_KEY))
     enviados = carregar()
     hoje = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    dados_dia = get(BASE + "/date/" + hoje)
+    dados_dia = get(BASE + "/date/" + hoje + "?status=all")
     jogos = []
     if isinstance(dados_dia, dict):
         jogos = dados_dia.get("matches", [])
