@@ -100,11 +100,10 @@ def main():
             mid = str(jogo.get("id", ""))
             if not mid or mid in enviados:
                 continue
-            status = str(jogo.get("status", "")).lower()
-            eh_ao_vivo = False
-            if "live" in status or "play" in status or "half" in status or "1st" in status or "2nd" in status:
-                eh_ao_vivo = True
-            if not eh_ao_vivo:
+                        live_check = get(BASE + "/matches/" + mid + "/live")
+            if not isinstance(live_check, dict):
+                continue
+            if not live_check.get("live"):
                 continue
             home = jogo.get("home_team", {}) or {}
             away = jogo.get("away_team", {}) or {}
@@ -114,7 +113,7 @@ def main():
             gols_fora = int(jogo.get("score_away") or 0)
             if gols_casa != 0 or gols_fora != 0:
                 continue
-            live = get(BASE + "/matches/" + mid + "/live")
+            live = live_check
             minuto = 0
             if isinstance(live, dict):
                 minuto = live.get("minute") or live.get("clock") or live.get("elapsed") or 0
@@ -122,7 +121,7 @@ def main():
                     minuto = int(minuto)
                 except Exception:
                     minuto = 0
-            print("A analisar:", nome_casa, gols_casa, "-", gols_fora, nome_fora, "|", minuto, "|", status)
+            print("A analisar:", nome_casa, gols_casa, "-", gols_fora, nome_fora, "|", minuto)
             if not (5 <= minuto <= 30):
                 continue
             stats_data = get(BASE + "/matches/" + mid + "/stats")
