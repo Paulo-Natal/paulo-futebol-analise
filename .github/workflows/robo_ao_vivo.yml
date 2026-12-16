@@ -1,28 +1,40 @@
-name: Robo ao Vivo
+name: Robo PitchAPI
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: '*/5 10-22 * * *'
-  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  robo:
+  run:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - name: Instalar dependências
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
         run: pip install requests
-      - name: Run python main_sofa.py
+
+      - name: Correr robo PitchAPI
+        run: python main_pitch.py
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python main_sofa.py
-      - name: Guardar jogos ja enviados
+          ID_DO_CHAT_DO_TELEGRAM: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+
+      - name: Guardar ja enviados
         run: |
-          git config user.name "robo"
-          git config user.email "robo@robo.com"
+          git config user.name "Robo Paulo"
+          git config user.email "robo@paulo.com"
           git add ja_enviados.json || true
-          git commit -m "Guardar enviados" || echo "Sem alteracoes"
-          git push || echo "Sem push"
+          git commit -m "Guardar ja enviados" || echo "Nada para guardar"
+          git push || echo "Sem alteracoes"
