@@ -100,6 +100,9 @@ def main():
             mid = str(jogo.get("id", ""))
             if not mid or mid in enviados:
                 continue
+            status = str(jogo.get("status", "")).lower()
+            if status == "finished":
+                continue
             live_check = get(BASE + "/matches/" + mid + "/live")
             if not isinstance(live_check, dict):
                 continue
