@@ -100,7 +100,7 @@ def main():
             mid = str(jogo.get("id", ""))
             if not mid or mid in enviados:
                 continue
-                        live_check = get(BASE + "/matches/" + mid + "/live")
+            live_check = get(BASE + "/matches/" + mid + "/live")
             if not isinstance(live_check, dict):
                 continue
             if not live_check.get("live"):
