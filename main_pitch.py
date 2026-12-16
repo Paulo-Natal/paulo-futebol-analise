@@ -104,6 +104,7 @@ def main():
             if status == "finished":
                 continue
             live_check = get(BASE + "/matches/" + mid + "/live")
+            print("DEBUG LIVE RAW:", live_check)
             if not isinstance(live_check, dict):
                 continue
             if not live_check.get("live"):
