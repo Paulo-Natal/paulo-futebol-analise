@@ -82,11 +82,12 @@ print(f"Total ao vivo: {len(jogos)}")
 novos = 0
 for j in jogos:
     print(f"{j['liga']}: {j['casa']} {j['gc']}-{j['gf']} {j['fora']} | {j['minuto']}'")
-    if j['gc'] == 1 and j['gf'] == 1 and j['minuto'] <= 30:
+    # REGRA: empate entre 25 e 35 min
+    if j['gc'] == j['gf'] and j['minuto'] >= 25 and j['minuto'] <= 35:
         if j['id'] not in alertados:
             alertados.add(j['id'])
             novos += 1
-            enviar(f"⚽ 1-1 até 30'\n{j['liga']}\n{j['casa']} 1-1 {j['fora']} | {j['minuto']}'")
+            enviar(f"🤖 ROBO EMPATE 1o TEMPO\n{j['liga']}\n{j['casa']} {j['gc']}-{j['gf']} {j['fora']} | {j['minuto']}'\nPalpite: Empate 1o Tempo")
         else:
             print("Ja avisado, a ignorar")
 
