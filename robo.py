@@ -17,12 +17,12 @@ except:
     alertados = set()
 
 LIGAS = [
-    "eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2","fra.1","fra.2",
-    "por.1","ned.1","bel.1","sco.1","tur.1","gre.1","aut.1","sui.1","pol.1","cze.1","cro.1",
-    "uefa.champions","uefa.europa","uefa.europa.conf","uefa.nations",
-    "bra.1","mex.1","arg.1","usa.1","chi.1","col.1",
-    "ksa.1","jpn.1","kor.1","ind.1","aus.1","egy.1",
-    "por.cup","por.lcup","eng.fa","eng.lcup","esp.cup","ita.cup","ger.cup","fra.cup",
+    "eng.1","eng.2","esp.1","esp.2","ita.1","ger.1","fra.1","por.1",
+    "ned.1","bel.1","sco.1","tur.1","gre.1","aut.1","sui.1",
+    "uefa.champions","uefa.europa","uefa.europa.conf",
+    "bra.1","mex.1","arg.1","usa.1",
+    "ksa.1","jpn.1","kor.1","ind.1","aus.1",
+    "por.cup","por.lcup","eng.fa","eng.lcup","esp.cup","ita.cup","ger.cup",
     "conmebol.libertadores","conmebol.sudamericana"
 ]
 
@@ -33,14 +33,64 @@ for liga in LIGAS:
     try:
         url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard?limit=100"
         dados = requests.get(url, timeout=15).json()
-        for jogo in dados.get("events", []):
-            if jogo.get("status", {}).get("type", {}).get("state") != "in":
+        lista_jogos = dados.get("events", [])
+        for jogo in lista_jogos:
+            estado = jogo.get("status", {}).get("type", {}).get("state", "")
+            if estado != "in":
                 continue
             jid = str(jogo.get("id"))
             if jid in vistos:
                 continue
             vistos.add(jid)
             status = jogo.get("status", {})
-            nums = re.findall(r"\d+", status.get("displayClock", "0'"))
-            minuto = int(nums[0]) if nums else 0
-            comp =
+            clock = status.get("displayClock", "0")
+            nums = re.findall(r"\d+", clock)
+            minuto = 0
+            if len(nums) > 0:
+                minuto = int(nums[0])
+            comps = jogo.get("competitions", [])
+            if len(comps) == 0:
+                continue
+            competidores = comps[0].get("competitors", [])
+            casa = None
+            fora = None
+            for c in competidores:
+                if c.get("homeAway") == "home":
+                    casa = c
+                if c.get("homeAway") == "away":
+                    fora = c
+            if casa is None or fora is None:
+                continue
+            nome_liga = jogo.get("league", {}).get("name", liga)
+            nome_casa = casa.get("team", {}).get("displayName", "Casa")
+            nome_fora = fora.get("team", {}).get("displayName", "Fora")
+            gol_casa = int(casa.get("score", 0))
+            gol_fora = int(fora.get("score", 0))
+            jogos.append({
+                "id": jid,
+                "liga": nome_liga,
+                "casa": nome_casa,
+                "fora": nome_fora,
+                "gc": gol_casa,
+                "gf": gol_fora,
+                "minuto": minuto
+            })
+    except Exception as ex:
+        print(f"Falhou {liga}: {ex}")
+
+print(f"Total ao vivo: {len(jogos)}")
+novos = 0
+for j in jogos:
+    print(f"{j['liga']}: {j['casa']} {j['gc']}-{j['gf']} {j['fora']} | {j['minuto']}'")
+    if j['gc'] == 1 and j['gf'] == 1 and j['minuto'] <= 30:
+        if j['id'] not in alertados:
+            alertados.add(j['id'])
+            novos += 1
+            enviar(f"⚽ 1-1 até 30'\n{j['liga']}\n{j['casa']} 1-1 {j['fora']} | {j['minuto']}'")
+        else:
+            print("Ja avisado, a ignorar")
+
+with open("alertados.json", "w") as f:
+    json.dump(list(alertados), f)
+
+print(f"Fim da ronda - {novos} novos avisos")
