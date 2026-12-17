@@ -10,47 +10,37 @@ def enviar(msg):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
     requests.post(url, json={"chat_id": CHAT_ID, "text": msg})
 
-# Carrega jogos já avisados
 try:
     with open("alertados.json", "r") as f:
         alertados = set(json.load(f))
 except:
     alertados = set()
 
-url = "https://site.api.espn.com/apis/site/v2/sports/soccer/scoreboard?limit=1000"
-dados = requests.get(url, timeout=20).json()
+LIGAS = [
+    "eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2","fra.1","fra.2",
+    "por.1","ned.1","bel.1","sco.1","tur.1","gre.1","aut.1","sui.1","pol.1","cze.1","cro.1",
+    "uefa.champions","uefa.europa","uefa.europa.conf","uefa.nations",
+    "bra.1","mex.1","arg.1","usa.1","chi.1","col.1",
+    "ksa.1","jpn.1","kor.1","ind.1","aus.1","egy.1",
+    "por.cup","por.lcup","eng.fa","eng.lcup","esp.cup","ita.cup","ger.cup","fra.cup",
+    "conmebol.libertadores","conmebol.sudamericana"
+]
 
-novos = 0
+jogos = []
+vistos = set()
 
-for jogo in dados.get("events", []):
-    status = jogo.get("status", {})
-    if status.get("type", {}).get("state") != "in":
-        continue
-
-    minuto_txt = status.get("displayClock", "0'")
-    nums = re.findall(r"\d+", minuto_txt)
-    minuto = int(nums[0]) if nums else 0
-
-    liga = jogo.get("league", {}).get("name", "Futebol")
-    comp = jogo["competitions"][0]["competitors"]
-    casa = next(c for c in comp if c["homeAway"] == "home")
-    fora = next(c for c in comp if c["homeAway"] == "away")
-    gols_casa = int(casa.get("score", 0))
-    gols_fora = int(fora.get("score", 0))
-    jogo_id = str(jogo.get("id"))
-
-    print(f"{liga}: {casa['team']['displayName']} {gols_casa}-{gols_fora} {fora['team']['displayName']} | {minuto}'")
-
-    if gols_casa == 1 and gols_fora == 1 and minuto <= 30:
-        if jogo_id not in alertados:
-            alertados.add(jogo_id)
-            novos += 1
-            enviar(f"⚽ 1-1 até 30'\n{liga}\n{casa['team']['displayName']} 1-1 {fora['team']['displayName']} | {minuto}'")
-        else:
-            print("Já avisado, a ignorar")
-
-# Guarda a lista atualizada
-with open("alertados.json", "w") as f:
-    json.dump(list(alertados), f)
-
-print(f"Fim da ronda - {novos} novos avisos")
+for liga in LIGAS:
+    try:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{liga}/scoreboard?limit=100"
+        dados = requests.get(url, timeout=15).json()
+        for jogo in dados.get("events", []):
+            if jogo.get("status", {}).get("type", {}).get("state") != "in":
+                continue
+            jid = str(jogo.get("id"))
+            if jid in vistos:
+                continue
+            vistos.add(jid)
+            status = jogo.get("status", {})
+            nums = re.findall(r"\d+", status.get("displayClock", "0'"))
+            minuto = int(nums[0]) if nums else 0
+            comp =
