@@ -1,84 +1,65 @@
 import requests
-import json
 import os
+import re
+import json
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN")
-CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+TELEGRAM_TOKEN = os.environ["TELEGRAM_TOKEN"]
+CHAT_ID = os.environ["TELEGRAM_CHAT_ID"]
 
 def enviar(msg):
-    url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
-    requests.post(url, json={"chat_id": CHAT_ID, "text": msg}, timeout=15)
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    requests.post(url, json={"chat_id": CHAT_ID, "text": msg})
 
-def main():
-    try:
-        avisados = json.load(open("avisados.json"))
-    except:
-        avisados = []
+try:
+    with open("alertados.json", "r") as f:
+        alertados = set(json.load(f))
+except:
+    alertados = set()
 
-    novos = []
+jogos = []
 
+try:
     url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard"
-    r = requests.get(url, timeout=20)
-    data = r.json()
-
-    total = 0
-    for jogo in data.get("events", []):
-        try:
-            status = jogo.get("status", {})
-            tipo = status.get("type", {}).get("state")
-
-            # Só jogos ao vivo
-            if tipo != "in":
-                continue
-
-            total += 1
-
-            minuto = status.get("displayClock", "0'")
-            minuto_num = int(''.join(filter(str.isdigit, minuto)) or 0)
-
-            # Só entre 25 e 35 minutos
-            if not (25 <= minuto_num <= 35):
-                continue
-
-            comps = jogo.get("competitions", [{}])[0]
-            competidores = comps.get("competitors", [])
-
-            casa = next((c for c in competidores if c.get("homeAway") == "home"), {})
-            fora = next((c for c in competidores if c.get("homeAway") == "away"), {})
-
-            nome_casa = casa.get("team", {}).get("displayName", "?")
-            nome_fora = fora.get("team", {}).get("displayName", "?")
-
-            gols_casa = int(casa.get("score", 0) or 0)
-            gols_fora = int(fora.get("score", 0) or 0)
-
-            print(f"{nome_casa} {gols_casa}-{gols_fora} {nome_fora} | {minuto}")
-
-            # NOVA REGRA: só 1-1 ou 2-2
-            if gols_casa != gols_fora:
-                continue
-            if gols_casa not in [1, 2]:
-                continue
-
-            jogo_id = jogo.get("id")
-            chave = f"{jogo_id}-{gols_casa}-{gols_fora}"
-
-            if chave in avisados:
-                continue
-
-            liga = jogo.get("league", {}).get("name", "Futebol")
-            msg = f"🤖 ROBO EMPATE 1o TEMPO\n{liga}\n{nome_casa} {gols_casa}-{gols_fora} {nome_fora} | {minuto}\nPalpite: Empate 1o Tempo"
-            enviar(msg)
-            avisados.append(chave)
-            novos.append(chave)
-
-        except Exception as e:
-            print("Erro num jogo:", e)
+    dados = requests.get(url, timeout=20).json()
+    for jogo in dados.get("events", []):
+        estado = jogo.get("status", {}).get("type", {}).get("state", "")
+        if estado != "in":
             continue
+        status = jogo.get("status", {})
+        clock = status.get("displayClock", "0")
+        nums = re.findall(r"\d+", clock)
+        minuto = int(nums[0]) if nums else 0
+        comps = jogo.get("competitions", [])
+        if not comps:
+            continue
+        competidores = comps[0].get("competitors", [])
+        casa = next((c for c in competidores if c.get("homeAway") == "home"), {})
+        fora = next((c for c in competidores if c.get("homeAway") == "away"), {})
+        if not casa or not fora:
+            continue
+        jogos.append({
+            "id": str(jogo.get("id")),
+            "liga": jogo.get("league", {}).get("name", "Futebol"),
+            "casa": casa.get("team", {}).get("displayName", "Casa"),
+            "fora": fora.get("team", {}).get("displayName", "Fora"),
+            "gc": int(casa.get("score", 0)),
+            "gf": int(fora.get("score", 0)),
+            "minuto": minuto
+        })
+except Exception as ex:
+    print(f"Falhou all: {ex}")
 
-    print(f"Total ao vivo: {total}")
-    print(f"Fim da ronda - {len(novos)} novos avisos")
-    json.dump(avisados, open("avisados.json", "w"))
+print(f"Total ao vivo: {len(jogos)}")
+novos = 0
+for j in jogos:
+    print(f"{j['liga']}: {j['casa']} {j['gc']}-{j['gf']} {j['fora']} | {j['minuto']}'")
+    if j['gc'] == 0 and j['gf'] == 1 and 20 <= j['minuto'] <= 35:
+        if j['id'] not in alertados:
+            alertados.add(j['id'])
+            novos += 1
+            enviar(f"🤖 ROBO 0-1 FORA\n{j['liga']}\n{j['casa']} {j['gc']}-{j['gf']} {j['fora']} | {j['minuto']}'")
 
-if __name__ == "__main__":
-    main()
+with open("alertados.json", "w") as f:
+    json.dump(list(alertados), f)
+
+print(f"Fim da ronda - {novos} novos avisos")
